@@ -1,4 +1,4 @@
--- BG Guilds 0.3.0 for WotLK 3.3.5a (Warmane)
+-- BG Guilds 0.4.0 for WotLK 3.3.5a (Warmane)
 -- Adds a Guild column to the battleground scoreboard (10v10, 15v15, 40v40; scrolls with it).
 -- Sources, best first: seen live in game (cache) > armory snapshot (BGGuilds_Data).
 -- Only certain matches are shown; players we don't know get an empty cell.
@@ -95,6 +95,78 @@ local function scanRaid()
   end
 end
 
+-- ---------------------------------------------------------------- sort by guild
+-- The game can't sort by guild, so while the guild sort is on, the score API hands out rows in our
+-- order: row i of the scoreboard reads raw row order[i]. Everything read by row index is remapped
+-- together (GetBattlefieldStatData holds flags and towers), or stats would land on the wrong player.
+-- Blizzard asks for the row count first on every refresh, so that is where the order is rebuilt:
+-- live updates, faction tabs and scrolling all get a fresh one. With the sort off, nothing is replaced.
+
+local sort   -- nil = Blizzard's order
+
+local function buildOrder(num, score)
+  local keys, order = {}, {}
+  for i = 1, num do
+    local name = score(i)
+    local guild = name and lookup(name)
+    keys[i] = { name = name and name:lower(), guild = guild, lguild = guild and guild:lower() }
+    order[i] = i
+  end
+  local desc = sort.desc
+  table.sort(order, function(a, b)
+    local x, y = keys[a], keys[b]
+    if x.guild ~= y.guild then
+      if not x.guild or not y.guild then return x.guild ~= nil end   -- unknown guild last, both ways
+      local p, q = x.lguild, y.lguild
+      if p == q then p, q = x.guild, y.guild end                     -- "Pitchfork" and "pitchfork" are two guilds
+      if desc then return p > q end
+      return p < q
+    end
+    if x.name ~= y.name then
+      if not x.name or not y.name then return x.name ~= nil end      -- rows still loading go last
+      return x.name < y.name
+    end
+    return a < b
+  end)
+  return order
+end
+
+local function startSort()
+  local num, score, stat = GetNumBattlefieldScores, GetBattlefieldScore, GetBattlefieldStatData
+  local s = { num = num, score = score, stat = stat, order = {} }
+  s.myNum = function()
+    local n = num()
+    if sort == s then s.order = buildOrder(n, score) end
+    return n
+  end
+  s.myScore = function(i) return score(s.order[i] or i) end
+  s.myStat = function(i, ...) return stat(s.order[i] or i, ...) end
+  GetNumBattlefieldScores, GetBattlefieldScore, GetBattlefieldStatData = s.myNum, s.myScore, s.myStat
+  sort = s
+end
+
+-- If another addon has wrapped one of our functions meanwhile, its wrapper stays and ours passes through.
+local function stopSort()
+  local s = sort
+  if not s then return end
+  sort, s.order = nil, {}
+  if GetNumBattlefieldScores == s.myNum then GetNumBattlefieldScores = s.num end
+  if GetBattlefieldScore == s.myScore then GetBattlefieldScore = s.score end
+  if GetBattlefieldStatData == s.myStat then GetBattlefieldStatData = s.stat end
+end
+
+local function onGuildHeaderClick()
+  if sort then sort.desc = not sort.desc else startSort() end
+  PlaySound("igMainMenuOptionCheckBoxOn")
+  WorldStateScoreFrame_Update()
+end
+
+local function onBlizzardSort()
+  if not sort then return end
+  stopSort()
+  WorldStateScoreFrame_Update()
+end
+
 -- ---------------------------------------------------------------- scoreboard column
 
 local function setupScoreboard()
@@ -102,10 +174,18 @@ local function setupScoreboard()
 
   WorldStateScoreFrameName:SetWidth(NAME_W + GUILD_W)
 
-  local header = WorldStateScoreFrame:CreateFontString("BGGuildsHeader", "ARTWORK", "GameFontHighlightSmall")
+  -- Blizzard's own header template, laid over the widened part of the Name header.
+  local header = CreateFrame("Button", "BGGuildsHeader", WorldStateScoreFrame, "WorldStateScoreColumnTemplate")
+  header:SetWidth(GUILD_W - 2)
+  header:SetHeight(16)
   header:SetPoint("LEFT", WorldStateScoreFrameName, "LEFT", GUILD_X, 0)
-  header:SetJustifyH("LEFT")
-  header:SetText("Guild")
+  header:SetFrameLevel(WorldStateScoreFrameName:GetFrameLevel() + 1)
+  header:SetScript("OnClick", onGuildHeaderClick)
+  BGGuildsHeaderText:ClearAllPoints()
+  BGGuildsHeaderText:SetPoint("LEFT", header, "LEFT", 0, 0)
+  BGGuildsHeaderText:SetJustifyH("LEFT")
+  BGGuildsHeaderText:SetText("Guild")
+  hooksecurefunc("SortBattlefieldScoreData", onBlizzardSort)
 
   local rows = MAX_WORLDSTATE_SCORE_BUTTONS or 20
   for i = 1, rows do
@@ -138,6 +218,7 @@ end
 local demo
 local function stopDemo()
   if not demo then return end
+  stopSort()   -- before the swap: the sort sits on top of the demo's functions
   GetNumBattlefieldScores, GetBattlefieldScore = demo.num, demo.score
   demo = nil
   WorldStateScoreFrame:Hide()
@@ -157,6 +238,7 @@ local function startDemo()
                 math.random(100, 400), (i <= 15) and 1 or 0, classes[math.random(#classes)],
                 math.random(5, 160) * 1000, math.random(0, 120) * 1000 }
   end
+  stopSort()
   demo = { num = GetNumBattlefieldScores, score = GetBattlefieldScore }
   GetNumBattlefieldScores = function() return #rows end
   GetBattlefieldScore = function(i)

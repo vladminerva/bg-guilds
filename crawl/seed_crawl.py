@@ -4,7 +4,7 @@ candidates.txt lines: Guild Name | Realm1,Realm2  (realms optional -> all WotLK 
 """
 import json, sys, time, subprocess, urllib.parse, pathlib
 
-UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+UA = "bg-guilds-crawler (personal WoW addon)"
 REALMS = ["Icecrown", "Lordaeron", "Onyxia", "Blackrock"]
 GAP = 3.5
 

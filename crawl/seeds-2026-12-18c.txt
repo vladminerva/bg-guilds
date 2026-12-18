@@ -1,0 +1,23 @@
+# 2026-12-18 refresh of every other guild already in the data (found names, found realms)
+Advent | Lordaeron
+Aniquilador | Blackrock,Icecrown
+Armory | Icecrown,Lordaeron
+Carpe Noctem | Blackrock,Icecrown
+DONT RUN I HAVE CANDY | Blackrock
+Edora | Icecrown
+I N V I N C I B L E | Blackrock,Icecrown,Lordaeron
+Infinity | Icecrown,Lordaeron,Onyxia
+Infinity PvP | Blackrock,Icecrown
+Nexooq Fan Club | Icecrown
+OId Division | Blackrock,Icecrown
+Oathbroken | Lordaeron
+Obliterate | Blackrock,Icecrown,Onyxia
+Old Division | Blackrock,Icecrown,Lordaeron,Onyxia
+Pitchfork | Icecrown
+Reapers Hideout | Icecrown
+RequitaI | Icecrown
+Requital | Icecrown
+SimpIy Gifted | Blackrock,Icecrown
+Simply Gifted | Blackrock,Icecrown,Onyxia
+pitchfork | Blackrock
+wreck | Icecrown

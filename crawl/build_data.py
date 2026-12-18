@@ -8,14 +8,19 @@ def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 def main(out, dirs):
-    chars = {}   # (realm, name) -> guild
+    rosters = {}   # (realm, guild) -> its newest roster, so players who left don't keep the old guild
     for d in dirs:
         for f in sorted(pathlib.Path(d).glob("*.json")):
             if f.name.startswith("_"):
                 continue
             g = json.loads(f.read_text())
-            for m in g.get("roster", []):
-                chars[(g["realm"], m["name"])] = g["name"]
+            if "roster" in g:
+                rosters.pop((g["realm"], g["name"]), None)   # re-insert last: newest roster wins
+                rosters[(g["realm"], g["name"])] = g["roster"]
+    chars = {}   # (realm, name) -> guild
+    for (realm, guild), roster in rosters.items():
+        for m in roster:
+            chars[(realm, m["name"])] = guild
     guilds = sorted(set(chars.values()))
     gidx = {g: i + 1 for i, g in enumerate(guilds)}
     realms = sorted({r for r, _ in chars})
