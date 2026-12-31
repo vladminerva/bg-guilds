@@ -16,4 +16,4 @@ In game: `/bgg demo` opens the scoreboard with sample rows so you can see the co
 
 ## How the data is built
 
-`crawl/seed_crawl.py` reads guild rosters from the public Warmane armory API, slowly, within its rate limit. `crawl/build_data.py` writes them to `addon/BGGuilds_Data/Data.lua`. `release.sh` packages and publishes a release.
+`crawl/seed_crawl.py` reads guild rosters from the public Warmane armory API, slowly, within its rate limit. `crawl/build_data.py` writes them to `addon/BGGuilds_Data/Data.lua`. `crawl/refresh.sh` adds the players seen in game: it copies every account's `SavedVariables/BGGuilds.lua`, and where a player is also on a roster, the newer information wins. `release.sh` packages and publishes a release.

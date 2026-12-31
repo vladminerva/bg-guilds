@@ -1,13 +1,15 @@
 """Build BGGuilds_Data/Data.lua from crawled guild roster JSONs.
-Usage: python3 -I build_data.py <out_Data.lua> <roster_dir> [<roster_dir> ...]
+Usage: python3 -I build_data.py <out_Data.lua> [--sightings <file.tsv>] <roster_dir> [<roster_dir> ...]
 Later dirs win when the same character appears twice (pass oldest first).
+--sightings adds the players seen in game (sightings_to_tsv.lua). A player who is also on a roster takes
+whichever is newer: the last time he was seen, or the day the roster was downloaded.
 """
 import json, sys, pathlib, datetime
 
 def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
-def main(out, dirs):
+def main(out, dirs, sightings=None):
     rosters = {}   # (realm, guild) -> its newest roster, so players who left don't keep the old guild
     for d in dirs:
         for f in sorted(pathlib.Path(d).glob("*.json")):
@@ -16,11 +18,19 @@ def main(out, dirs):
             g = json.loads(f.read_text())
             if "roster" in g:
                 rosters.pop((g["realm"], g["name"]), None)   # re-insert last: newest roster wins
-                rosters[(g["realm"], g["name"])] = g["roster"]
+                rosters[(g["realm"], g["name"])] = (g["roster"], f.stat().st_mtime)
     chars = {}   # (realm, name) -> guild
-    for (realm, guild), roster in rosters.items():
+    when = {}    # (realm, name) -> when we learned it
+    for (realm, guild), (roster, t) in rosters.items():
         for m in roster:
             chars[(realm, m["name"])] = guild
+            when[(realm, m["name"])] = t
+    if sightings:
+        for line in pathlib.Path(sightings).read_text(encoding="utf-8").splitlines():
+            realm, name, guild, t = line.split("\t")
+            if float(t) > when.get((realm, name), 0):
+                chars[(realm, name)] = guild
+                when[(realm, name)] = float(t)
     guilds = sorted(set(chars.values()))
     gidx = {g: i + 1 for i, g in enumerate(guilds)}
     realms = sorted({r for r, _ in chars})
@@ -44,4 +54,10 @@ def main(out, dirs):
     print(f"{out}: {len(chars)} characters, {len(guilds)} guilds, realms {realms}, version {stamp}")
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2:])
+    args = sys.argv[1:]
+    seen = None
+    if "--sightings" in args:
+        i = args.index("--sightings")
+        seen = args[i + 1]
+        del args[i:i + 2]
+    main(args[0], args[1:], seen)
